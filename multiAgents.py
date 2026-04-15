@@ -38,11 +38,43 @@ class ReflexAgent(Agent):
         Just like in the previous project, getAction takes a GameState and returns
         some Directions.X for some X in the set {NORTH, SOUTH, WEST, EAST, STOP}
         """
-        # Collect legal moves and successor states
         legalMoves = gameState.getLegalActions()
+        searchDepth = 2
 
-        # Choose one of the best actions
-        scores = [self.evaluationFunction(gameState, action) for action in legalMoves]
+        def expectimax(state, agentIndex, depth):
+            if state.isWin() or state.isLose() or depth == 0:
+                return self._scoreState(state)
+
+            legalActions = state.getLegalActions(agentIndex)
+            if not legalActions:
+                return self._scoreState(state)
+
+            nextAgent = agentIndex + 1
+            nextDepth = depth
+            if nextAgent == state.getNumAgents():
+                nextAgent = 0
+                nextDepth -= 1
+
+            if agentIndex == 0:
+                return max(
+                    expectimax(state.generateSuccessor(agentIndex, action), nextAgent, nextDepth)
+                    for action in legalActions
+                )
+
+            probability = 1.0 / len(legalActions)
+            return sum(
+                probability * expectimax(state.generateSuccessor(agentIndex, action), nextAgent, nextDepth)
+                for action in legalActions
+            )
+
+        scores = []
+        for action in legalMoves:
+            successor = gameState.generatePacmanSuccessor(action)
+            if gameState.getNumAgents() == 1:
+                scores.append(self._scoreState(successor))
+            else:
+                scores.append(expectimax(successor, 1, searchDepth))
+
         bestScore = max(scores)
         bestIndices = [index for index in range(len(scores)) if scores[index] == bestScore]
         chosenIndex = random.choice(bestIndices) # Pick randomly among the best
@@ -68,49 +100,57 @@ class ReflexAgent(Agent):
         """
         # Useful information you can extract from a GameState (pacman.py)
         successorGameState = currentGameState.generatePacmanSuccessor(action)
-        newPos = successorGameState.getPacmanPosition()
-        newFood = successorGameState.getFood()
-        newGhostStates = successorGameState.getGhostStates()
-        newScaredTimes = [ghostState.scaredTimer for ghostState in newGhostStates]
+        return self._scoreState(successorGameState, action)
+
+    def _scoreState(self, gameState: GameState, action=None):
+        newPos = gameState.getPacmanPosition()
+        newFood = gameState.getFood()
+        newGhostStates = gameState.getGhostStates()
 
         def manhattanDistance(pos1, pos2):
             return abs(pos1[0] - pos2[0]) + abs(pos1[1] - pos2[1])
 
-        if successorGameState.isWin():
+        if gameState.isWin():
             return float('inf')
-        if successorGameState.isLose():
+        if gameState.isLose():
             return float('-inf')
 
-        score = successorGameState.getScore()
-
-        currentFoodCount = currentGameState.getFood().count()
-        currentCapsules = currentGameState.getCapsules()
-        newCapsules = successorGameState.getCapsules()
+        score = gameState.getScore()
         foodList = newFood.asList()
+        capsuleList = gameState.getCapsules()
 
-        score += 20 * (currentFoodCount - len(foodList))
-        score += 30 * (len(currentCapsules) - len(newCapsules))
+        if action == Directions.STOP:
+            score -= 10
 
         if foodList:
             closestFood = min(manhattanDistance(newPos, food) for food in foodList)
-            score += 1.0 / (closestFood + 1)
-        score -= 4 * len(foodList)
+            score += 10.0 / (closestFood + 1)
+        score -= 3 * len(foodList)
 
-        for ghostState, scaredTime in zip(newGhostStates, newScaredTimes):
+        if capsuleList:
+            closestCapsule = min(manhattanDistance(newPos, capsule) for capsule in capsuleList)
+            score += 3.0 / (closestCapsule + 1)
+        score -= 8 * len(capsuleList)
+
+        activeGhostDistances = []
+        for ghostState in newGhostStates:
             ghostPos = ghostState.getPosition()
             ghostDistance = manhattanDistance(newPos, ghostPos)
 
-            if scaredTime > 0:
-                score += 2.0 / (ghostDistance + 1)
+            if ghostState.scaredTimer > 0:
+                score += 20.0 / (ghostDistance + 1)
             else:
                 if ghostDistance == 0:
                     return float('-inf')
-                if ghostDistance < 2:
-                    score -= 10
-                score -= 2.0 / ghostDistance
+                activeGhostDistances.append(ghostDistance)
 
-        if action == Directions.STOP:
-            score -= 5
+        if activeGhostDistances:
+            closestGhost = min(activeGhostDistances)
+            if closestGhost <= 1:
+                return float('-inf')
+            score -= 18.0 / closestGhost
+            if closestGhost == 2:
+                score -= 25
 
         return score
 
