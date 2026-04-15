@@ -255,8 +255,56 @@ class AlphaBetaAgent(MultiAgentSearchAgent):
         """
         Returns the minimax action using self.depth and self.evaluationFunction
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        def alphabeta(state, agentIndex, depth, alpha, beta):
+            if state.isWin() or state.isLose() or depth == self.depth:
+                return self.evaluationFunction(state)
+
+            legalActions = state.getLegalActions(agentIndex)
+            if not legalActions:
+                return self.evaluationFunction(state)
+
+            nextAgent = agentIndex + 1
+            nextDepth = depth
+            if nextAgent == state.getNumAgents():
+                nextAgent = 0
+                nextDepth += 1
+
+            if agentIndex == 0:
+                value = float('-inf')
+                for action in legalActions:
+                    value = max(
+                        value,
+                        alphabeta(state.generateSuccessor(agentIndex, action), nextAgent, nextDepth, alpha, beta)
+                    )
+                    if value > beta:
+                        return value
+                    alpha = max(alpha, value)
+                return value
+
+            value = float('inf')
+            for action in legalActions:
+                value = min(
+                    value,
+                    alphabeta(state.generateSuccessor(agentIndex, action), nextAgent, nextDepth, alpha, beta)
+                )
+                if value < alpha:
+                    return value
+                beta = min(beta, value)
+            return value
+
+        alpha = float('-inf')
+        beta = float('inf')
+        bestAction = None
+        bestValue = float('-inf')
+
+        for action in gameState.getLegalActions(0):
+            value = alphabeta(gameState.generateSuccessor(0, action), 1, 0, alpha, beta)
+            if value > bestValue:
+                bestValue = value
+                bestAction = action
+            alpha = max(alpha, bestValue)
+
+        return bestAction
 
 class ExpectimaxAgent(MultiAgentSearchAgent):
     """
