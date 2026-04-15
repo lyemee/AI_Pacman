@@ -360,10 +360,72 @@ def betterEvaluationFunction(currentGameState: GameState):
     Your extreme ghost-hunting, pellet-nabbing, food-gobbling, unstoppable
     evaluation function (question 5).
 
-    DESCRIPTION: <write something here so we know what you did>
+    DESCRIPTION: Combines the game score with strong incentives for finishing
+    food and capsules, moving toward the nearest food, chasing reachable scared
+    ghosts, and keeping a healthy buffer from active ghosts.
     """
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    if currentGameState.isWin():
+        return float('inf')
+    if currentGameState.isLose():
+        return float('-inf')
+
+    pacmanPos = currentGameState.getPacmanPosition()
+    foodList = currentGameState.getFood().asList()
+    capsuleList = currentGameState.getCapsules()
+    ghostStates = currentGameState.getGhostStates()
+
+    def manhattanDistance(pos1, pos2):
+        return abs(pos1[0] - pos2[0]) + abs(pos1[1] - pos2[1])
+
+    score = currentGameState.getScore()
+
+    if foodList:
+        foodDistances = [manhattanDistance(pacmanPos, food) for food in foodList]
+        closestFood = min(foodDistances)
+        score += 15.0 / (closestFood + 1)
+        score -= 1.5 * closestFood
+        score += sum(1.0 / (distance + 1) for distance in foodDistances)
+    score -= 12 * len(foodList)
+
+    if capsuleList:
+        closestCapsule = min(manhattanDistance(pacmanPos, capsule) for capsule in capsuleList)
+        score += 10.0 / (closestCapsule + 1)
+    score -= 25 * len(capsuleList)
+
+    activeGhostDistances = []
+    scaredGhostBonus = 0
+
+    for ghostState in ghostStates:
+        ghostPos = ghostState.getPosition()
+        ghostDistance = manhattanDistance(pacmanPos, ghostPos)
+        scaredTime = ghostState.scaredTimer
+
+        if scaredTime > 0:
+            if ghostDistance == 0:
+                scaredGhostBonus += 200
+            elif scaredTime > ghostDistance:
+                scaredGhostBonus += 60.0 / ghostDistance
+            else:
+                scaredGhostBonus += 12.0 / ghostDistance
+        else:
+            if ghostDistance == 0:
+                return float('-inf')
+            activeGhostDistances.append(ghostDistance)
+
+    score += scaredGhostBonus
+
+    if activeGhostDistances:
+        closestGhost = min(activeGhostDistances)
+        score -= 8.0 / closestGhost
+        if closestGhost <= 1:
+            return float('-inf')
+        if closestGhost == 2:
+            score -= 120
+            if capsuleList:
+                closestCapsule = min(manhattanDistance(pacmanPos, capsule) for capsule in capsuleList)
+                score += 20.0 / (closestCapsule + 1)
+
+    return score
 
 # Abbreviation
 better = betterEvaluationFunction
